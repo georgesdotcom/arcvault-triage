@@ -1,0 +1,76 @@
+[
+  {
+    "message_id": "MSG-001",
+    "source": "Email",
+    "received_at": "2026-12-07T10:00:23.865103+00:00",
+    "category": "Bug Report",
+    "urgency": "high",
+    "confidence": 0.88,
+    "entities": [],
+    "routing_queue": "Engineering",
+    "escalation_flag": false,
+    "escalation_reasons": null,
+    "summary": "Bug Report request (high urgency), queue: Engineering.",
+    "raw_message": "Hi, I tried logging in this morning and keep getting a 403 error. My account is arcvault.io/user/jsmith. This started after your update last Tuesday."
+  },
+  {
+    "message_id": "MSG-002",
+    "source": "Web Form",
+    "received_at": "2026-12-07T10:00:23.959661+00:00",
+    "category": "Feature Request",
+    "urgency": "low",
+    "confidence": 0.85,
+    "entities": [],
+    "routing_queue": "Product",
+    "escalation_flag": false,
+    "escalation_reasons": null,
+    "summary": "Feature Request request (low urgency), queue: Product.",
+    "raw_message": "We'd love to see a bulk export feature for our audit logs. We're a compliance-heavy org and this would save us hours every month."
+  },
+  {
+    "message_id": "MSG-003",
+    "source": "Support Portal",
+    "received_at": "2026-12-07T10:00:24.059595+00:00",
+    "category": "Billing Issue",
+    "urgency": "medium",
+    "confidence": 0.92,
+    "entities": [
+      "$1,240",
+      "$980",
+      "#8821"
+    ],
+    "routing_queue": "Escalation",
+    "escalation_flag": true,
+    "escalation_reasons": "billing amount above $500",
+    "summary": "Billing Issue request (medium urgency), queue: Escalation.",
+    "raw_message": "Invoice #8821 shows a charge of $1,240 but our contract rate is $980/month. Can someone look into this?"
+  },
+  {
+    "message_id": "MSG-004",
+    "source": "Email",
+    "received_at": "2026-12-07T10:00:24.223029+00:00",
+    "category": "Technical Question",
+    "urgency": "low",
+    "confidence": 0.8,
+    "entities": [],
+    "routing_queue": "IT/Security",
+    "escalation_flag": false,
+    "escalation_reasons": null,
+    "summary": "Technical Question request (low urgency), queue: IT/Security.",
+    "raw_message": "I'm not sure if this is the right place to ask, but is there a way to set up SSO with Okta? We're evaluating switching our auth provider."
+  },
+  {
+    "message_id": "MSG-005",
+    "source": "Web Form",
+    "received_at": "2026-12-07T10:00:24.272430+00:00",
+    "category": "Incident/Outage",
+    "urgency": "high",
+    "confidence": 0.9,
+    "entities": [],
+    "routing_queue": "Escalation",
+    "escalation_flag": true,
+    "escalation_reasons": "phrase: multiple users affected, incident/outage category",
+    "summary": "Incident/Outage request (high urgency), queue: Escalation.",
+    "raw_message": "Your dashboard stopped loading for us around 2pm EST. Checked our end — it's definitely on yours. Multiple users affected."
+  }
+]
