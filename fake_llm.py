@@ -16,10 +16,30 @@ def fake_classify(message: str) -> dict:
     return {"category": "Technical Question", "urgency": "low", "confidence": 0.55}
 
 
+URGENT_WORDS = [
+    "urgent", "asap", "immediately", "right now", "outage",
+    "down for all users", "multiple users", "all users", "data loss",
+    "charged twice", "crash", "cannot", "can't", "stopped",
+]
+
+
 def fake_enrich(message: str) -> dict:
-    amounts = re.findall(r"\$\d+(?:,\d{3})*(?:\.\d+)?", message)
-    ids = re.findall(r"#\d+", message)
-    return {"entities": amounts + ids}
+    amount_texts = re.findall(r"\$\d+(?:,\d{3})*(?:\.\d+)?", message)
+    amounts_usd = [float(a.replace("$", "").replace(",", "")) for a in amount_texts]
+    invoice_ids = re.findall(r"#\d+", message)
+    error_codes = re.findall(r"(?i)(?:error|code|http)\s*:?\s*([45]\d{2})\b", message)
+    error_codes += re.findall(r"(?i)\b([45]\d{2})\s+(?:error|code)", message)
+    urls = re.findall(r"https?://\S+", message)
+    first_sentence = re.split(r"(?<=[.!?])\s", message.strip())[0]
+    low = message.lower()
+    signal = next((w for w in URGENT_WORDS if w in low), "none")
+    return {
+        "entities": amount_texts + invoice_ids,
+        "identifiers": invoice_ids + error_codes + urls,
+        "amounts_usd": amounts_usd,
+        "core_issue": first_sentence[:160],
+        "urgency_signal": signal,
+    }
 
 
 def fake_summarize(state: dict) -> str:

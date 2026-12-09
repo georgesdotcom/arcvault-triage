@@ -1,45 +1,43 @@
-# Prompts Write-up: ArcVault Intake and Triage
+# Prompts: ArcVault triage pipeline
 
-The pipeline uses 3 model prompts, one per LLM step. All 3 are in `gemini_llm.py`. Routing and escalation are plain code, not prompts, so their rules are fixed and testable.
+Three prompts are used by the real-model path (`gemini_llm.py`). The rule-based stand-in (`fake_llm.py`) follows the same output shape, so the graph does not change when the model is switched.
 
-## 1. Classification prompt (classify node)
-
-```
-You triage support requests for ArcVault. Classify the message into exactly one category: Bug Report, Feature Request, Billing Issue, Technical Question, Incident/Outage. Choose urgency low, medium or high. Give a confidence between 0 and 1 (low if the message is vague).
-```
-
-**Why it is built this way.** The prompt has one job: pick a category, an urgency and a confidence. The 5 categories are the exact names from the task, and the answer is forced into a Pydantic model with fixed allowed values, so the model cannot invent a category and a bad answer fails at once instead of reaching a queue. The prompt gives the model a way to express doubt (low confidence when the message is vague), because the escalation rule in code reads that number (below 0.70 escalates). Thresholds, keywords and the queue map stay in code, not in the prompt.
-
-**What I would change.** The prompt only lists category names. I would add a one-line rule for each category and for each priority level, add 2 or 3 short examples per category, and pass the source (email, web form, support portal) with the message. A confidence number reported by the model is not calibrated, so I would run the classifier 3 times and use the agreement rate, or use log-probabilities when available. The output field is called `urgency` with lowercase values; I would rename it to `priority` with Low, Medium, High to match the task.
-
-## 2. Enrichment prompt (enrich node)
+## 1. Classification prompt
 
 ```
-Extract identifiers from the support message as a list of short strings: invoice numbers like #8821, dollar amounts written with a leading $ like $1,240, account URLs, and error codes like 403. Return an empty list if there are none. Do not invent anything.
+You triage support requests for ArcVault. Classify the message into exactly one category:
+- Bug Report: something that worked before is broken for one customer (errors, crashes, wrong behaviour).
+- Feature Request: the customer asks for something new or an improvement.
+- Billing Issue: invoices, charges, refunds, contract rates, payments.
+- Technical Question: how to do or set up something, no sign of a defect.
+- Incident/Outage: a service is down or degraded for many users or the whole customer, or there is data loss.
+Choose urgency low, medium or high. Use high only when work is blocked or many users are affected. Give a confidence between 0 and 1 (low if the message is vague or fits two categories equally).
 ```
 
-**Why it is built this way.** This step only extracts, it does not judge. The model copies identifiers as written, returns an empty list when there are none, and is told not to invent anything, which lowers made-up values. The output is a structured list, so the billing rule in code can read the amounts that start with `$` (above $500 escalates). Running it in parallel with classification is safe because neither step needs the other's result.
+**Why it is structured this way.** The five categories are listed with a one-line definition each, because a model that only sees the names will guess on borderline messages such as "the app is slow for everyone". The definitions separate the pairs that are easy to confuse: Bug Report (one customer) against Incident/Outage (many users), and Technical Question (no defect) against Bug Report (a defect). The output is forced into a fixed schema with `Literal` values, so the category can never be a new word that the router does not know. Confidence is requested in the same call so the escalation rule (below 0.70) has a number to read.
 
-**What I would change.** The task asks for more than one list: the core issue in one sentence, identifiers, amounts, an urgency signal. I would split the output into separate fields (core issue, identifiers, amounts as numbers, urgency signal, affected scope). I would also check the amounts in code with a regular expression, as a second opinion on what the model returned.
+**What I would change.** I would add 3 to 5 short labelled examples per category, taken from real tickets, and measure accuracy on a held-out set. I would also let the confidence come from a calibration step instead of the model's own estimate, because models tend to be over-confident.
 
-## 3. Summary prompt (summarize node)
+## 2. Enrichment prompt
+
+```
+Extract facts from the support message. Use only what is written there; never invent anything.
+- core_issue: the main problem in one short sentence.
+- identifiers: invoice numbers like #8821, error codes like 403 and account URLs, as short strings. Empty list if none.
+- amounts_usd: every dollar amount as a plain number (1240.0 for $1,240). Empty list if none.
+- urgency_signal: the exact word or phrase in the message that shows urgency (for example 'ASAP', 'down for all users'), or 'none'.
+```
+
+**Why it is structured this way.** Each field has its own line with an example of the format, so the output is machine-readable: amounts are plain numbers, which lets the escalation rule compare them to the $500 limit without parsing text. The instruction "use only what is written there" and the empty-list defaults reduce invented values. Enrichment runs in parallel with classification because it does not need the category, which saves time.
+
+**What I would change.** I would add a code check after the model: every identifier and amount must appear in the original message, otherwise it is dropped. I would also add currencies other than USD, since a billing message can mention euros.
+
+## 3. Summary prompt
 
 ```
 Write a 2 sentence summary of this support request for the team that receives it. Say what the customer needs and why it matters.
 ```
 
-**Why it is built this way.** The summary runs last, after the category and queue are known, so it can be written for the team that receives the message. It asks for 2 sentences, so it is quick to read, and for plain text because a person reads it. The input is the category, urgency, queue and the original message, so the model works from facts already in the record.
+**Why it is structured this way.** The summary is written for the receiving team, not for the customer, so it states the need and the impact in two sentences. It runs last because it uses the category, urgency and queue already decided, which keeps the summary consistent with the routing. The length limit keeps the records short enough to scan in a queue.
 
-**What I would change.** I would also ask for a suggested next action and the key identifiers, forbid greetings, and for escalated records state the escalation reason in the summary. I would add a check that the summary does not contain facts that are not in the message.
-
-## Design choices
-
-- Classification and enrichment run in parallel, because neither needs the other's result.
-- Structured output instead of free text, so a bad answer fails early and does not reach the queues.
-- Temperature is not set for Gemini (the model ignores it); Ollama uses temperature 0.
-- The LLM is switchable (`LLM_PROVIDER`: Gemini by default, Ollama optional), and a rule-based stand-in (`fake_llm.py`) allows testing the graph without the model.
-
-## Status
-
-- Pipeline verified with the stand-in on the 5 sample messages: 5 of 5 categories and queues correct, 2 escalated (MSG-003 billing above $500, MSG-005 outage phrase).
-- Run with the real model: pending. Gemini returned 503 UNAVAILABLE (high demand on Google's side) on every attempt on 7 December 2026.
+**What I would change.** I would give the prompt the extracted fields (identifiers, amounts) so the summary quotes them, and I would add a short style guide per team (Engineering wants steps to reproduce, Billing wants amounts and invoice numbers).

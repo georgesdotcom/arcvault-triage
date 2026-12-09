@@ -6,7 +6,7 @@ LangGraph pipeline that reads support messages, classifies them, extracts detail
 
 classify and enrich (in parallel) -> route -> escalation check -> summarize -> write
 
-See `graph_diagram.png`, `prompts.md` and `ArcVault_Architecture.pdf`.
+See `graph_diagram.png`, `prompts.md`, `ArcVault_Architecture.pdf` and `B3_Reflection.docx`.
 
 ## Files
 
@@ -66,6 +66,24 @@ Set `LLM_PROVIDER=ollama` to use an Ollama server instead of Gemini.
 - Bug Report and Incident/Outage -> Engineering, Feature Request -> Product, Billing Issue -> Billing, Technical Question -> IT/Security.
 - Escalation queue (flag true, with reasons): confidence below 0.70, a phrase such as outage, down for all users, multiple users affected, all users or data loss, an Incident/Outage, or a billing amount above $500.
 
+## Output record
+
+Each message is saved as one record in `outputs/<queue>.jsonl` and `outputs/all_records.json`:
+
+| Field | Meaning |
+|---|---|
+| message_id, source, received_at | Where and when the message arrived |
+| category | Bug Report, Feature Request, Billing Issue, Technical Question or Incident/Outage |
+| urgency, priority | Urgency low/medium/high, and the same value as Low/Medium/High |
+| confidence | Model confidence from 0 to 1 |
+| core_issue | The main problem in one sentence |
+| identifiers | Invoice numbers, error codes, account URLs |
+| amounts_usd | Dollar amounts as numbers |
+| urgency_signal | The word or phrase that shows urgency, or "none" |
+| routing_queue | Engineering, Product, Billing, IT/Security or Escalation |
+| escalation_flag, escalation_reasons | True or false, and why |
+| summary | Short summary for the receiving team |
+| raw_message | The original message |
 ## Status
 
 - Stand-in run: 5 of 5 sample messages correct, 2 escalated (sample 3 billing above $500, sample 5 outage phrase).

@@ -10,6 +10,10 @@ class TriageState(TypedDict, total=False):
     confidence: float
     # enrich node
     entities: List[str]
+    core_issue: str
+    identifiers: List[str]
+    amounts_usd: List[float]
+    urgency_signal: str
     # routing
     queue: str
     # escalation check
